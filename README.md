@@ -39,23 +39,23 @@ Another application is combining a shuffle pattern like `shuffle16(x, IDX1) ^ sh
 # Identities
 
 - `BMAC#()`: Matrix multiply of either type.
-- `f()`: Represents a placeholder transformation.
+- `f()`: Represents a complex transformation. (Method linked)
 - `⊕`: Bitwise operation of the same type as the multiply.
 
-| Input | Equivalent |
-| :--- | :--- |
-| `BMAC#(x, y, 0)` | `x` |
-| `BMAC#(x, 0, z)` | `x` |
-| `BMAC#(x, y, IDENTITY)` | `x ⊕ y` |
-| `BMAC#(a, x, y) ⊕ b` | `BMAC#(a ⊕ b, x, y)` |
-| `BMAC#(x, y, z) ⊕ y` | `BMAC#(x, y, z ⊕ IDENTITY)` |
-| `BMAC#(x, y & splat16(C), z)` | `BMAC#(x, y, f(z, C))` |
-| `BMAC#(0, x1, y) ⊕ BMAC#(0, x2, y)` | `BMAC#(0, x1 ⊕ x2, y)` |
-| `BMAC#(0, x, y1) ⊕ BMAC#(0, x, y2)` | `BMAC#(0, x, y1 ⊕ y2)` |
-| `BMAC#(0, BMAC#(0, x, y1), y2)` | `BMAC#(0, x, f(y1, y2))` |
-| `shuffle16(x, idx)` | `BMAC#(0, exp2(idx), x)` |
-| `reduce16#(x)` | `BMAC#(0, scalar(0xffff), x)` |
-| `GF2P8AFFINEQB(x, y, imm8)` | `BMACXOR(splat8(imm8), x, f(y))` |
+| Input | Equivalent | Transform Pseudocode |
+| :--- | :--- | :---: |
+| `BMAC#(x, y, 0)` | `x` | |
+| `BMAC#(x, 0, z)` | `x` | |
+| `BMAC#(x, y, IDENTITY)` | `x ⊕ y` | |
+| `BMAC#(a, x, y) ⊕ b` | `BMAC#(a ⊕ b, x, y)` | |
+| `BMAC#(x, y, z) ⊕ y` | `BMAC#(x, y, z ⊕ IDENTITY)` | |
+| `BMAC#(x, y & splat16(C), z)` | `BMAC#(x, y, scalebitmask(C) & z)` | [Matrix for column AND](fold_pseudocode.md\#column-matrix-and-to-square-matrix) |
+| `BMAC#(0, x1, y) ⊕ BMAC#(0, x2, y)` | `BMAC#(0, x1 ⊕ x2, y)` | |
+| `BMAC#(0, x, y1) ⊕ BMAC#(0, x, y2)` | `BMAC#(0, x, y1 ⊕ y2)` | |
+| `BMAC#(0, BMAC#(0, x, y1), y2)` | `BMAC#(0, x, f(y1, y2))` | [Nested matrix fold](fold_pseudocode.md\#nested-bmac-fold) |
+| `shuffle16(x, idx)` | `BMAC#(0, exp2(idx), x)` | |
+| `reduce16#(x)` | `BMAC#(0, scalar(0xffff), x)` | |
+| `GF2P8AFFINEQB(x, y, imm8)` | `BMACXOR(splat8(imm8), x, f(y))` | [GFNI matrix to BMACXOR](fold_pseudocode.md\#gfni-matrix-to-bmacxor) |
 
 # Documentation and Intrinsics
 
