@@ -116,6 +116,17 @@ __m256i _mm256_bmacxor16x16x16(__m256i, __m256i, __m256i);
 __m512i _mm512_bmacxor16x16x16(__m512i, __m512i, __m512i);
 ```
 
+MSVC v19.51 add support with an alternative signature (`_epi16` suffix). These are incompatible with GCC & Clang so a macro is recommend.
+
+```c
+__m256i _mm256_bmacor16x16x16_epi16(__m256i, __m256i, __m256i);
+__m512i _mm512_bmacor16x16x16_epi16(__m512i, __m512i, __m512i);
+
+__m256i _mm256_bmacxor16x16x16_epi16(__m256i, __m256i, __m256i);
+__m512i _mm512_bmacxor16x16x16_epi16(__m512i, __m512i, __m512i);
+```
+
+
 ### LLVM
 Added in LLVM 23, might get backported.
 ```llvm
