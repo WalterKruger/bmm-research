@@ -1,5 +1,10 @@
 #include <immintrin.h>
 
+#ifdef _MSC_VER
+#define _mm256_bmacor16x16x16 _mm256_bmacor16x16x16_epi16
+#define _mm256_bmacxor16x16x16 _mm256_bmacxor16x16x16_epi16
+#endif
+
 __m256i _mm256_bmacor16x16x16(__m256i, __m256i, __m256i);
 __m256i _mm256_bmacxor16x16x16(__m256i, __m256i, __m256i);
 
@@ -51,7 +56,7 @@ __m256i _fillWithBit7_i16x16(__m256i x) {
 //      Bit shifts
 // ====================
 
-// Logical left shift of all 16-bit elements by 1
+// Logical left shift of all 16-bit elements by 4
 __m256i _logicalShiftLeft4_i16x16(__m256i x) {
     const __m256i SHL4_MATRIX = _mm256_setr_epi16(
         // bit0 -> bit4, bit1 -> bit5, ... bit12 -> nowhere, ...

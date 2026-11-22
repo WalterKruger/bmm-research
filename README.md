@@ -52,7 +52,7 @@ Another application is combining a shuffle pattern like `shuffle16(x, IDX1) ^ sh
 | `BMAC#(x, y & splat16(C), z)` | `BMAC#(x, y, scalebitmask(C) & z)` | [Matrix for column AND](fold_pseudocode.md\#column-matrix-and-to-square-matrix) |
 | `BMAC#(0, x1, y) ⊕ BMAC#(0, x2, y)` | `BMAC#(0, x1 ⊕ x2, y)` | |
 | `BMAC#(0, x, y1) ⊕ BMAC#(0, x, y2)` | `BMAC#(0, x, y1 ⊕ y2)` | |
-| `BMAC#(0, BMAC#(0, x, y1), y2)` | `BMAC#(0, x, f(y1, y2))` | [Nested matrix fold](fold_pseudocode.md\#nested-bmac-fold) |
+| `BMAC#(0, BMAC#(0, x, y1), y2)` | `BMAC#(0, x, BMAC#(0, y1, y2))` | [Nested matrix fold](fold_pseudocode.md\#nested-bmac-fold) |
 | `shuffle16(x, idx)` | `BMAC#(0, exp2(idx), x)` | |
 | `reduce16#(x)` | `BMAC#(0, scalar(0xffff), x)` | |
 | `GF2P8AFFINEQB(x, y, imm8)` | `BMACXOR(splat8(imm8), x, f(y))` | [GFNI matrix to BMACXOR](fold_pseudocode.md\#gfni-matrix-to-bmacxor) |
@@ -116,7 +116,7 @@ __m256i _mm256_bmacxor16x16x16(__m256i, __m256i, __m256i);
 __m512i _mm512_bmacxor16x16x16(__m512i, __m512i, __m512i);
 ```
 
-MSVC v19.51 add support with an alternative signature (`_epi16` suffix). These are incompatible with GCC & Clang so a macro is recommend.
+MSVC v19.51 added support with an alternative signature (`_epi16` suffix). These are incompatible with GCC & Clang so a macro is recommend.
 
 ```c
 __m256i _mm256_bmacor16x16x16_epi16(__m256i, __m256i, __m256i);

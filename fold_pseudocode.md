@@ -2,7 +2,9 @@
 
 Some folds require a transformation too complex to be represented in the table so they will be detailed here. These are the `f()` part of the table.
 
-These have been verified to be equivalent using a fuzzer on a emulated implementation.
+These have been verified to be equivalent using a fuzzer.
+
+[Intrinsics implementation](source/fold_calculation.h)
 
 ## Column matrix AND to square matrix
 
@@ -34,7 +36,7 @@ Alternative:
 
 | Input | Equivalent |
 | :--- | :--- |
-| `BMAC#(0, BMAC#(0, x, y1), y2)` | `BMAC#(0, x, f(y1, y2))` |
+| `BMAC#(0, BMAC#(0, x, y1), y2)` | `BMAC#(0, x, BMAC#(0, y1, y2))` |
 
 ```text
 i256 foldNestedMatrix(i256 subMatrix, i256 superMatrix) {
@@ -50,6 +52,18 @@ i256 foldNestedMatrix(i256 subMatrix, i256 superMatrix) {
 
     return res
 }
+```
+
+This is equivalent to doing a conditional reduction for every element:
+
+```C
+res.i16[i] = _mm256_mask_reduce_or_epi16(_mm256_extract_epi16(subMatrix, i), superMatrix);
+```
+
+...which is exactly what the bit-matrix multiplies do:
+
+```text
+foldedMatrix = BMAC#(0, subMatrix, superMatrix)
 ```
 
 ## GFNI matrix to BMACXOR
