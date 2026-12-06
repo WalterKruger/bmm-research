@@ -157,6 +157,88 @@ __m256i bmmXor_GFNI(__m256i a, __m256i b, __m256i matrix) {
 
 
 
+// Fastest AVX512-BW method
+// Calculate all possible reductions for the 4 least lanes and then "look-up" the needed one using a shuffle
+__m256i bmmOr_shufLUT16(__m256i a, __m256i b, __m256i matrix)
+{
+    // [0, a][0, c][0, e]...
+    // [b, ab]
+    __m256i zeroEven = _mm256_slli_epi32(matrix, 16);
+    __m256i oddBoth = _mm256_ternarylogic_epi32(
+        _mm256_rol_epi32(matrix, 16), matrix, _mm256_set1_epi32(0xFFFF0000u), 0xf8 /*orAandBC*/
+    );
+
+    __m256i lut4_e = _mm256_unpacklo_epi32(zeroEven, oddBoth); // [0,a,b,ab, 0,c,d,cd][0,i,j,ij, 0,k,l,kl]
+    __m256i lut4_o = _mm256_unpackhi_epi32(zeroEven, oddBoth); // [0,e,f,ef, 0,g,h,gh][0,m,n,mn, 0,o,p,op]
+ 
+    const __m256i DUP_HI_4 = _mm256_setr_epi8(
+        8,9, 8,9, 8,9, 8,9,            10,11, 10,11, 10,11, 10,11,
+        12,13, 12,13, 12,13, 12,13,    14,15, 14,15, 14,15, 14,15
+    );
+
+    // lower [0,a,b,ab, 0,a,b,ab][0,a,b,ab, 0,a,b,ab]
+    // upper [0,0,0,0,  c,c,c,c ][d,d,d,d,  cd,cd,cd,cd]
+
+    __m256i uplut_lolo = _mm256_shuffle_epi8(_mm256_permute2x128_si256(lut4_e, lut4_e, 0x00), DUP_HI_4);
+    __m256i uplut_lohi = _mm256_shuffle_epi8(_mm256_permute2x128_si256(lut4_o, lut4_o, 0x00), DUP_HI_4);
+    __m256i uplut_hilo = _mm256_shuffle_epi8(_mm256_permute2x128_si256(lut4_e, lut4_e, 0x11), DUP_HI_4);
+    __m256i uplut_hihi = _mm256_shuffle_epi8(_mm256_permute2x128_si256(lut4_o, lut4_o, 0x11), DUP_HI_4);
+
+    __m256i lut_lolo = _mm256_or_si256(_mm256_broadcastq_epi64(_mm256_castsi256_si128(lut4_e)), uplut_lolo);
+    __m256i lut_lohi = _mm256_or_si256(_mm256_broadcastq_epi64(_mm256_castsi256_si128(lut4_o)), uplut_lohi);
+    __m256i lut_hilo = _mm256_or_si256(_mm256_permute4x64_epi64(lut4_e, _MM_SHUFFLE(2,2,2,2)),  uplut_hilo);
+    __m256i lut_hihi = _mm256_or_si256(_mm256_permute4x64_epi64(lut4_o, _MM_SHUFFLE(2,2,2,2)),  uplut_hihi);
+
+    // Calculate four bits in parallel
+    __m256i acc0 = _mm256_permutexvar_epi16(b, lut_lolo);
+    __m256i acc1 = _mm256_permutexvar_epi16(_mm256_srli_epi16(b, 4),  lut_lohi);
+    __m256i acc2 = _mm256_permutexvar_epi16(_mm256_srli_epi16(b, 8),  lut_hilo);
+    __m256i acc3 = _mm256_permutexvar_epi16(_mm256_srli_epi16(b, 12), lut_hihi);
+    
+    return _mm256_ternarylogic_epi32(
+        acc3, acc2, _mm256_ternarylogic_epi32(acc1, acc0, a, 0xfe), 0xfe /*orAorBC*/
+    );
+}
+
+// Calculate all possible reductions for the 4 least lanes and then "look-up" the needed one using a shuffle
+__m256i bmmXor_shufLUT16(__m256i a, __m256i b, __m256i matrix)
+{
+    __m256i zeroEven = _mm256_slli_epi32(matrix, 16);
+    __m256i oddBoth = _mm256_ternarylogic_epi32(
+        _mm256_rol_epi32(matrix, 16), matrix, _mm256_set1_epi32(0xFFFF0000u), 0x78 /*xorAandBC*/
+    );
+
+    __m256i lut4_e = _mm256_unpacklo_epi32(zeroEven, oddBoth);
+    __m256i lut4_o = _mm256_unpackhi_epi32(zeroEven, oddBoth);
+ 
+    const __m256i DUP_HI_4 = _mm256_setr_epi8(
+        8,9, 8,9, 8,9, 8,9,            10,11, 10,11, 10,11, 10,11,
+        12,13, 12,13, 12,13, 12,13,    14,15, 14,15, 14,15, 14,15
+    );
+
+    __m256i uplut_lolo = _mm256_shuffle_epi8(_mm256_permute2x128_si256(lut4_e, lut4_e, 0x00), DUP_HI_4);
+    __m256i uplut_lohi = _mm256_shuffle_epi8(_mm256_permute2x128_si256(lut4_o, lut4_o, 0x00), DUP_HI_4);
+    __m256i uplut_hilo = _mm256_shuffle_epi8(_mm256_permute2x128_si256(lut4_e, lut4_e, 0x11), DUP_HI_4);
+    __m256i uplut_hihi = _mm256_shuffle_epi8(_mm256_permute2x128_si256(lut4_o, lut4_o, 0x11), DUP_HI_4);
+
+    __m256i lut_lolo = _mm256_xor_si256(_mm256_broadcastq_epi64(_mm256_castsi256_si128(lut4_e)), uplut_lolo);
+    __m256i lut_lohi = _mm256_xor_si256(_mm256_broadcastq_epi64(_mm256_castsi256_si128(lut4_o)), uplut_lohi);
+    __m256i lut_hilo = _mm256_xor_si256(_mm256_permute4x64_epi64(lut4_e, _MM_SHUFFLE(2,2,2,2)),  uplut_hilo);
+    __m256i lut_hihi = _mm256_xor_si256(_mm256_permute4x64_epi64(lut4_o, _MM_SHUFFLE(2,2,2,2)),  uplut_hihi);
+
+    __m256i acc0 = _mm256_permutexvar_epi16(b, lut_lolo);
+    __m256i acc1 = _mm256_permutexvar_epi16(_mm256_srli_epi16(b, 4),  lut_lohi);
+    __m256i acc2 = _mm256_permutexvar_epi16(_mm256_srli_epi16(b, 8),  lut_hilo);
+    __m256i acc3 = _mm256_permutexvar_epi16(_mm256_srli_epi16(b, 12), lut_hihi);
+    
+    return _mm256_ternarylogic_epi32(
+        acc3, acc2, _mm256_ternarylogic_epi32(acc1, acc0, a, 0x96), 0x96 /*xorAxorBC*/
+    );
+}
+
+
+
+
 // Direct port of AMD's pseudo code
 __m256i bmmOr_documentation(__m256i av, __m256i bv, __m256i cv) {
     uint16_t a[16], b[16], c[16], result[16] = {0};
