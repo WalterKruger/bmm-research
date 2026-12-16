@@ -1,6 +1,6 @@
-# AVX512 BMM Introduction
+# AVX-512 BMM Introduction
 
-AVX512 BMM is an instruction set extension that adds bit matrix multiplies and a bit reversal, which is expected to debut with the upcoming Zen 6. This was presumably intended for accelerating 1-bit LLMs however it appears to be more widely useful for generalized bit manipulation through the bit matrix multiples.
+AVX-512 BMM is an instruction set extension that adds bit matrix multiplies and a bit reversal, which debuted with Zen 6. This was presumably intended for accelerating 1-bit LLMs however it appears to be more widely useful for generalized bit manipulation through the bit matrix multiples.
 
 This repository was created to act as a guide to the matrix multiplies, particularly regarding their bit manipulation applications. Additionally, efficient software implementations are included through the Intel Intrinsics, which may be useful for verifying their behaviour. The GFNI method is recommended for the XOR instruction due to its performance, assuming your hardware supports it.
 
@@ -16,10 +16,10 @@ It performs a matrix multiply between each 16-bit elements in the second operand
 Keep in mind that this is a SIMD operation, with a mismatch between the size of the multiplicands so each column matrix within a 256-bit lane shares the same square matrix.
 
 ## Arbitrary Bitwise permutations (vector as a source)
-The second source is treated as the 16-bit input, with the matrix determining arbitrary combinations of OR/XORs between input bits for every position. This can allow you to, for example, set `bit0 = bit3 ^ bit4`, `bit1 = bit0 ^ bit4 ^ bit7`, etc.
+The second source is treated as the 16-bit input, with the matrix determining arbitrary combinations of OR/XORs between input bits for every position. This can allow you to, for example, set `bit0 = bit3 | bit4`, `bit1 = bit0 | bit10 | bit13`, etc.
 Trivially, this can allow for within-a-lane bit shuffles, which can be used to emulate 16-bit reversals and bit shifts of any type. Probably not super useful due to the well supported nature of 16-bit shifts, but the bit reverse might be slightly faster then a `VBITREV` + `VPSHLDW` or when a reverse needs to be combine with a shift.
 
-The more advantageous configuration is when multiple bits need to be combine using a OR/XOR. This can be used for error-correcting codes, cryptographic mixing/substitutions, and cumulative bitwise operations. Notably, an extended [16,11] Hamming code can be computed with a single instruction which is large enough to be efficient. Both configs will need to set the first operand to be zero if it is not immediately followed by a regular bitwise operation of the same type.
+The more advantageous configuration is when multiple bits need to be combine using a OR/XOR. This can be used for error-correcting codes, cryptographic mixing/substitutions, and cumulative bitwise operations. Notably, an extended [16,11] Hamming code can be computed with a single instruction. Both configs will need to set the first operand to be zero if it is not immediately followed by a regular bitwise operation of the same type.
 
 ![Permute Visualization](/resources/permute_visualization.PNG)
 

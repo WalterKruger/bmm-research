@@ -9,6 +9,13 @@ __m256i _mm256_bmacor16x16x16(__m256i, __m256i, __m256i);
 __m256i _mm256_bmacxor16x16x16(__m256i, __m256i, __m256i);
 
 
+/*
+    Each matrix row/element acts like a bit-set, indicating the positions where the corresponding input bit will be OR/XOR-ed to.
+    E.g. `matrix.row[1] = 0b0010000000000101` will place input bit1 (2nd LSB) to output positions bit0, bit2, and bit13
+
+    If multiple bits are sent to the same location, they are OR/XOR-ed together (depending on the multiply type).
+*/
+
 
 // ========================
 //      Basic Examples
@@ -45,9 +52,29 @@ __m256i _bitReverse_i16x16(__m256i x) {
 
 // Fills each lane with bit 7 (0 indexed, "8th bit")
 __m256i _fillWithBit7_i16x16(__m256i x) {
-    const __m256i BIT7_FILL_MATRIX = _mm256_set1_epi16(1<<7);
+    const __m256i BIT7_FILL_MATRIX = _mm256_setr_epi16(
+        0, 0, 0, 0, 0, 0, 0xffff, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    );
 
     return _mm256_bmacor16x16x16(_mm256_setzero_si256(), x, BIT7_FILL_MATRIX);
+}
+
+// Set output bit 3 to `bit[0] | bit[9]`, zero the rest (0 indexed)
+__m256i _setBit3To0Or9_i16x16(__m256i x) {
+    const __m256i BIT3_TO_0OR9_MATRIX = _mm256_setr_epi16(
+        /*1st element*/ 1<<3, 0, 0, 0, 0, 0, 0, 0, 0, /*10th element*/ 1<<3, 0, 0, 0, 0, 0, 0
+    );
+
+    return _mm256_bmacor16x16x16(_mm256_setzero_si256(), x, BIT3_TO_0OR9_MATRIX);
+}
+
+// OR each bit with all less significant {inp[0], inp[0]|inp[1], inp[0]|inp[1]|inp[2], ...}
+__m256i _cumulativeOr_i16x16(__m256i x) {
+    const __m256i RUNNING_OR_MATRIX = _mm256_setr_epi16(
+        0xffff, 0xfffe, 0xfffc, 0xfff8, 0xfff0, 0xffe0, 0xffc0, 0xff80, 0xff00, 0xfe00, 0xfc00, 0xf800, 0xf000, 0xe000, 0xc000, 0x8000
+    );
+
+    return _mm256_bmacor16x16x16(_mm256_setzero_si256(), x, RUNNING_OR_MATRIX);
 }
 
 
@@ -116,6 +143,17 @@ short _xorReduce_i16x16(__m256i x) {
 
     __m256i vecReduce = _mm256_bmacxor16x16x16(_mm256_setzero_si256(), REDUCE_256, x);
     return (short)_mm256_cvtsi256_si32(vecReduce);
+}
+
+// Horizontal AND between all 16-bit lanes
+short _andReduce_i16x16(__m256i x) {
+    const __m256i REDUCE_256 = _mm256_set1_epi16(-1);
+
+    // a & b = ~(~a | ~b)
+    __m256i notX = _mm256_ternarylogic_epi32(x, x, x, 0x0f /* notA */);
+    __m256i notReduce = _mm256_bmacor16x16x16(_mm256_setzero_si256(), REDUCE_256, notX);
+    short notAnd = _mm256_cvtsi256_si32(notReduce);
+    return ~notAnd;
 }
 
 // Horizontal XOR between all 16-bit lanes
